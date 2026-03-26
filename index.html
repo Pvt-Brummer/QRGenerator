@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR.GEN — Instant QR Codes</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0c0c0f;
+    --surface: #14141a;
+    --surface2: #2c2c3a;
+    --border: #3e3e52;
+    --accent: #7cfc9f;
+    --accent2: #a78bfa;
+    --text: #e8e8f0;
+    --muted: #8888a8;
+    --danger: #ff6b6b;
+    --input-bg: #252535;
+    --input-border: #44445a;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(ellipse at 30% 20%, rgba(124,252,159,0.04) 0%, transparent 50%),
+                radial-gradient(ellipse at 70% 80%, rgba(167,139,250,0.04) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #root { position: relative; z-index: 1; width: 100%; max-width: 860px; }
+
+  .app {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  @media (max-width: 680px) {
+    .app { grid-template-columns: 1fr; }
+  }
+
+  .header {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 4px;
+  }
+
+  .header h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(22px, 4vw, 32px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .header h1 span { color: var(--accent); }
+
+  .header .tagline {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 300;
+    white-space: nowrap;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 4px;
+    margin-bottom: 24px;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 8px 10px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+  }
+
+  .tab.active {
+    background: var(--surface);
+    color: var(--accent);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+  }
+
+  .tab:hover:not(.active) { color: var(--text); }
+
+  .field { margin-bottom: 16px; }
+
+  .field label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .field input, .field select {
+    width: 100%;
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: #f0f0fa;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    -webkit-appearance: none;
+  }
+
+  .field input:focus, .field select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(124,252,159,0.12);
+    background: #2e2e42;
+  }
+
+  .field input::placeholder { color: #7070a0; }
+  .field select option { background: var(--input-bg); }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .generate-btn {
+    width: 100%;
+    padding: 12px;
+    background: var(--accent);
+    color: #0a1a10;
+    border: none;
+    border-radius: 10px;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    margin-top: 8px;
+  }
+
+  .generate-btn:hover {
+    background: #a4fdc0;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px rgba(124,252,159,0.25);
+  }
+
+  .generate-btn:active { transform: translateY(0); }
+
+  .output-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    min-height: 300px;
+    justify-content: center;
+  }
+
+  .qr-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    color: var(--muted);
+  }
+
+  .qr-placeholder svg { opacity: 0.3; }
+
+  .qr-placeholder p {
+    font-size: 13px;
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  .qr-wrap {
+    background: white;
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 0 40px rgba(124,252,159,0.12);
+    animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+
+  @keyframes popIn {
+    from { transform: scale(0.8); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  #qrcode { display: block; }
+  #qrcode canvas, #qrcode img { display: block; border-radius: 4px; }
+
+  .qr-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .qr-actions { display: flex; gap: 10px; }
+
+  .action-btn {
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+  }
+
+  .action-btn:hover {
+    background: var(--border);
+    transform: translateY(-1px);
+  }
+
+  .action-btn.primary {
+    background: transparent;
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+
+  .action-btn.primary:hover {
+    background: rgba(167,139,250,0.1);
+  }
+
+  .size-selector {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .size-btn {
+    padding: 5px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--muted);
+    transition: all 0.15s;
+  }
+
+  .size-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(124,252,159,0.06);
+  }
+
+  .error-msg {
+    font-size: 12px;
+    color: var(--danger);
+    margin-top: 6px;
+  }
+
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 18px;
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef, useEffect } = React;
+
+const SIZES = [128, 200, 256, 320];
+
+function ensureHttps(url) {
+  const trimmed = url.trim();
+  if (!trimmed) return trimmed;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^www\./i.test(trimmed)) return 'https://' + trimmed;
+  if (/^[a-zA-Z0-9][-a-zA-Z0-9.]+\.[a-zA-Z]{2,}/.test(trimmed)) return 'https://' + trimmed;
+  return trimmed;
+}
+
+function buildVCard(contact) {
+  const lines = ['BEGIN:VCARD', 'VERSION:3.0'];
+  if (contact.name) lines.push(`FN:${contact.name}`);
+  if (contact.title) lines.push(`TITLE:${contact.title}`);
+  if (contact.phone) lines.push(`TEL:${contact.phone}`);
+  if (contact.email) lines.push(`EMAIL:${contact.email}`);
+  if (contact.org) lines.push(`ORG:${contact.org}`);
+  if (contact.website) lines.push(`URL:${ensureHttps(contact.website)}`);
+  lines.push('END:VCARD');
+  return lines.join('\n');
+}
+
+function URLForm({ onGenerate }) {
+  const [url, setUrl] = useState('');
+  const [error, setError] = useState('');
+  const handle = () => {
+    const cleaned = ensureHttps(url);
+    if (!cleaned) { setError('Voer een URL in.'); return; }
+    setError('');
+    onGenerate(cleaned, 'URL');
+  };
+  return (
+    <div>
+      <div className="section-label">URL / Link</div>
+      <div className="field">
+        <label>Website URL</label>
+        <input value={url} onChange={e => { setUrl(e.target.value); setError(''); }}
+          placeholder="example.com of https://..." onKeyDown={e => e.key === 'Enter' && handle()} />
+        {error && <div className="error-msg">{error}</div>}
+      </div>
+      <button className="generate-btn" onClick={handle}>GENEREER QR CODE →</button>
+    </div>
+  );
+}
+
+function TextForm({ onGenerate }) {
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const handle = () => {
+    if (!text.trim()) { setError('Voer tekst in.'); return; }
+    setError('');
+    onGenerate(text.trim(), 'Text');
+  };
+  return (
+    <div>
+      <div className="section-label">Vrije tekst</div>
+      <div className="field">
+        <label>Tekst</label>
+        <input value={text} onChange={e => { setText(e.target.value); setError(''); }}
+          placeholder="Elke tekst, bericht of data..." onKeyDown={e => e.key === 'Enter' && handle()} />
+        {error && <div className="error-msg">{error}</div>}
+      </div>
+      <button className="generate-btn" onClick={handle}>GENEREER QR CODE →</button>
+    </div>
+  );
+}
+
+function ContactForm({ onGenerate }) {
+  const [c, setC] = useState({ name: '', title: '', phone: '', email: '', org: '', website: '' });
+  const [error, setError] = useState('');
+  const set = (k, v) => setC(p => ({ ...p, [k]: v }));
+  const handle = () => {
+    if (!c.name && !c.phone && !c.email) { setError('Vul minstens een naam, telefoon of e-mail in.'); return; }
+    setError('');
+    onGenerate(buildVCard(c), 'Contact');
+  };
+  return (
+    <div>
+      <div className="section-label">Contactinfo (vCard)</div>
+      <div className="row">
+        <div className="field"><label>Volledige naam</label>
+          <input value={c.name} onChange={e => set('name', e.target.value)} placeholder="Jan Jansen" />
+        </div>
+        <div className="field"><label>Functie</label>
+          <input value={c.title} onChange={e => set('title', e.target.value)} placeholder="Directeur" />
+        </div>
+      </div>
+      <div className="row">
+        <div className="field"><label>Telefoon</label>
+          <input value={c.phone} onChange={e => set('phone', e.target.value)} placeholder="+31 6 12345678" />
+        </div>
+        <div className="field"><label>E-mail</label>
+          <input value={c.email} onChange={e => set('email', e.target.value)} placeholder="jan@example.com" />
+        </div>
+      </div>
+      <div className="row">
+        <div className="field"><label>Organisatie</label>
+          <input value={c.org} onChange={e => set('org', e.target.value)} placeholder="ACME BV" />
+        </div>
+        <div className="field"><label>Website</label>
+          <input value={c.website} onChange={e => set('website', e.target.value)} placeholder="example.com" />
+        </div>
+      </div>
+      {error && <div className="error-msg">{error}</div>}
+      <button className="generate-btn" onClick={handle}>GENEREER QR CODE →</button>
+    </div>
+  );
+}
+
+// Renders QR at 4× scale using a hidden div, then draws onto a display canvas with white padding + rounded corners
+function QROutput({ data, type, size }) {
+  const displayRef = useRef(null);
+  const hiddenRef = useRef(null);
+
+  useEffect(() => {
+    if (!data || !displayRef.current || !hiddenRef.current) return;
+
+    const SCALE = 4;
+    const PADDING = 24 * SCALE;
+    const RADIUS = 18 * SCALE;
+    const qrSize = size * SCALE;
+
+    hiddenRef.current.innerHTML = '';
+    const qr = new QRCode(hiddenRef.current, {
+      text: data,
+      width: qrSize,
+      height: qrSize,
+      correctLevel: QRCode.CorrectLevel.M,
+    });
+
+    // Wait for QRCode to render its canvas
+    setTimeout(() => {
+      const srcCanvas = hiddenRef.current.querySelector('canvas');
+      if (!srcCanvas) return;
+
+      const total = qrSize + PADDING * 2;
+      const out = displayRef.current;
+      out.width = total;
+      out.height = total;
+      out.style.width = size + PADDING / SCALE * 2 + 'px';
+      out.style.height = size + PADDING / SCALE * 2 + 'px';
+
+      const ctx = out.getContext('2d');
+      // White rounded rect background
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(RADIUS, 0);
+      ctx.lineTo(total - RADIUS, 0);
+      ctx.quadraticCurveTo(total, 0, total, RADIUS);
+      ctx.lineTo(total, total - RADIUS);
+      ctx.quadraticCurveTo(total, total, total - RADIUS, total);
+      ctx.lineTo(RADIUS, total);
+      ctx.quadraticCurveTo(0, total, 0, total - RADIUS);
+      ctx.lineTo(0, RADIUS);
+      ctx.quadraticCurveTo(0, 0, RADIUS, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Draw QR onto the white canvas
+      ctx.drawImage(srcCanvas, PADDING, PADDING, qrSize, qrSize);
+    }, 80);
+  }, [data, size]);
+
+  const download = () => {
+    const canvas = displayRef.current;
+    if (!canvas) return;
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `qrcode-${type.toLowerCase()}.png`;
+    a.click();
+  };
+
+  const copy = async () => {
+    const canvas = displayRef.current;
+    if (!canvas) return;
+    try {
+      canvas.toBlob(async blob => {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      });
+    } catch(e) {}
+  };
+
+  const labelText = type === 'URL' ? data : (type === 'Contact' ? 'vCard Contact' : data.slice(0, 32) + (data.length > 32 ? '…' : ''));
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+      <div style={{ animation: 'popIn 0.3s cubic-bezier(0.175,0.885,0.32,1.275)', boxShadow: '0 0 40px rgba(124,252,159,0.12)', borderRadius: 18 }}>
+        <canvas ref={displayRef} style={{ display: 'block', borderRadius: 18 }} />
+      </div>
+      {/* Hidden div for QRCode generation */}
+      <div ref={hiddenRef} style={{ position: 'absolute', left: '-9999px', visibility: 'hidden' }} />
+      <div className="qr-label">{labelText}</div>
+      <div className="qr-actions">
+        <button className="action-btn primary" onClick={download}>↓ Downloaden</button>
+        <button className="action-btn" onClick={copy}>Kopiëren</button>
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [tab, setTab] = useState('url');
+  const [qrData, setQrData] = useState(null);
+  const [qrType, setQrType] = useState('');
+  const [size, setSize] = useState(200);
+
+  const handleGenerate = (data, type) => {
+    setQrData(null);
+    setTimeout(() => { setQrData(data); setQrType(type); }, 30);
+  };
+
+  return (
+    <div>
+      <div className="header">
+        <h1>QR<span>.</span>GEN</h1>
+        <span className="tagline">— instant QR codes</span>
+      </div>
+      <div className="app">
+        <div className="panel">
+          <div className="tabs">
+            <button className={`tab${tab==='url'?' active':''}`} onClick={() => setTab('url')}>🔗 URL</button>
+            <button className={`tab${tab==='text'?' active':''}`} onClick={() => setTab('text')}>✏️ Tekst</button>
+            <button className={`tab${tab==='contact'?' active':''}`} onClick={() => setTab('contact')}>👤 Contact</button>
+          </div>
+          {tab === 'url' && <URLForm onGenerate={handleGenerate} />}
+          {tab === 'text' && <TextForm onGenerate={handleGenerate} />}
+          {tab === 'contact' && <ContactForm onGenerate={handleGenerate} />}
+        </div>
+
+        <div className="output-panel">
+          {qrData ? (
+            <>
+              <QROutput data={qrData} type={qrType} size={size} key={qrData + size} />
+              <div>
+                <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', marginBottom: 8, fontFamily: 'Space Mono', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Formaat</div>
+                <div className="size-selector">
+                  {SIZES.map(s => (
+                    <button key={s} className={`size-btn${size===s?' active':''}`} onClick={() => setSize(s)}>{s}px</button>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="qr-placeholder">
+              <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+                <rect x="4" y="4" width="24" height="24" rx="3" stroke="#7cfc9f" strokeWidth="2.5"/>
+                <rect x="10" y="10" width="12" height="12" rx="1.5" fill="#7cfc9f" opacity="0.4"/>
+                <rect x="36" y="4" width="24" height="24" rx="3" stroke="#7cfc9f" strokeWidth="2.5"/>
+                <rect x="42" y="10" width="12" height="12" rx="1.5" fill="#7cfc9f" opacity="0.4"/>
+                <rect x="4" y="36" width="24" height="24" rx="3" stroke="#7cfc9f" strokeWidth="2.5"/>
+                <rect x="10" y="42" width="12" height="12" rx="1.5" fill="#7cfc9f" opacity="0.4"/>
+                <rect x="36" y="36" width="8" height="8" fill="#a78bfa" opacity="0.5" rx="1"/>
+                <rect x="48" y="36" width="8" height="8" fill="#a78bfa" opacity="0.5" rx="1"/>
+                <rect x="36" y="48" width="8" height="8" fill="#a78bfa" opacity="0.5" rx="1"/>
+                <rect x="48" y="48" width="8" height="8" fill="#a78bfa" opacity="0.5" rx="1"/>
+              </svg>
+              <p>Vul het formulier in en<br/>genereer je QR code</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.render(<App />, document.getElementById('root'));
+</script>
+</body>
+</html>
